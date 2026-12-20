@@ -1,0 +1,53 @@
+# ubot 配置示例（复制到 ~/.config/ubot/config.yaml）
+# 凭据不入库：API key 只从环境变量读取（默认 UBOT_API_KEY）
+data_dir: ~/.local/share/ubot
+
+browser:
+  chrome_path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  user_data_dir: ~/.config/ubot/chrome-profile
+  debug_port: 9222
+  visible: true
+  extra_args: []
+  # 口语题需要假麦克风时，可把 TTS 生成的 wav 加在这里：
+  # extra_args:
+  #   - --use-fake-ui-for-media-stream
+  #   - --use-fake-device-for-media-stream
+  #   - --use-file-for-fake-audio-capture=/path/to/answer.wav
+
+ai:
+  base_url: https://api.deepseek.com/v1
+  api_key_env: UBOT_API_KEY
+  model: deepseek-chat
+  vision_model: ""          # 可填支持视觉的模型名；留空则看图题标记人工复核
+  temperature: 0.1
+  timeout_seconds: 90
+
+audio:
+  whisper_python: ~/.local/share/listening-homework/venv/bin/python
+  whisper_model: mlx-community/whisper-large-v3-turbo
+  language: en
+  tts_voice: Tingting
+
+policy:
+  homework_auto_submit: true
+  exam_require_confirm: true
+  min_confidence: 0.6
+  max_concurrency: 1
+
+web:
+  base_url: https://u.unipus.cn
+  default_index_url: "https://u.unipus.cn/user/student/homework/index?type=2&courseId=958&school_id=8983&eccId=144521&classId=1073041"
+  login_url: https://u.unipus.cn/
+
+study:
+  dwell_seconds: 30
+  poll_seconds: 2
+  max_items: 50
+  playback_rate: 1.0
+  next_selectors:
+    - ".next"
+    - ".btn-next"
+    - "[class*='next']"
+    - "text=下一节"
+    - "text=下一页"
+    - "text=Next"

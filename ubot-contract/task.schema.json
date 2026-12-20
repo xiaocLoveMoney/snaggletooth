@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ubot.local/contract/task.schema.json",
+  "title": "TaskSummary",
+  "type": "object",
+  "required": ["task_id", "title", "kind"],
+  "properties": {
+    "task_id": { "type": "string" },
+    "title": { "type": "string" },
+    "kind": { "type": "string", "enum": ["homework", "exam"] },
+    "exercise_id": { "type": "string" },
+    "class_id": { "type": "string" },
+    "status": { "type": "string" },
+    "start_at": { "type": "string" },
+    "due_at": { "type": "string" },
+    "duration_text": { "type": "string" },
+    "operation": { "type": "string" },
+    "score": { "type": "string" },
+    "enter_expr": { "type": "string" },
+    "analysis_expr": { "type": "string" },
+    "index_url": { "type": "string" }
+  }
+}
