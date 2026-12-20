@@ -30,3 +30,6 @@ build/
 coverage/
 *.log
 ubot-contract/deploy/runtime/
+
+# Python editable install metadata
+*.egg-info/

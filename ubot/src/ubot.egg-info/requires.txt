@@ -1,8 +1,0 @@
-beautifulsoup4<5,>=4.12
-httpx<1,>=0.27
-playwright<2,>=1.49
-PyYAML<7,>=6.0
-
-[dev]
-pytest<9,>=8.0
-ruff<1,>=0.8
