@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ubot.local/contract/answer.schema.json",
+  "title": "AnswerDraft",
+  "type": "object",
+  "required": ["question_index", "kind", "value"],
+  "properties": {
+    "question_index": { "type": "integer", "minimum": 1 },
+    "kind": { "type": "string", "enum": ["choice", "cloze", "text", "audio", "review"] },
+    "value": {
+      "type": "string",
+      "description": "choice 为题面选项 value（如 0..3）；cloze 为单个大写字母 A-O；text 为填入文本；review 为空"
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "evidence": { "type": "string" },
+    "needs_review": { "type": "boolean", "default": false }
+  }
+}

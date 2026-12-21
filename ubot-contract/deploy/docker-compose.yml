@@ -1,0 +1,3 @@
+# 本项目是本地 CLI，无数据库/中间件；保留 deploy 目录以符合脚手架约定。
+name: ubot-contract
+services: {}

@@ -1,0 +1,7 @@
+# 顶层目录 → 负责人。契约目录与业务语义篇 → 全体（任一改动需两人 approve）。
+/ubot-contract/             @xiaoc
+/docs/03-业务语义.md         @xiaoc
+/ubot/                      @xiaoc
+/.gitlab-ci.yml             @xiaoc
+/CODEOWNERS                 @xiaoc
+/CLAUDE.md                  @xiaoc

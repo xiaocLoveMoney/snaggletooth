@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ubot.local/contract/question.schema.json",
+  "title": "Question",
+  "type": "object",
+  "required": ["question_index", "question_type", "input_mode"],
+  "properties": {
+    "question_index": { "type": "integer", "minimum": 1 },
+    "question_id": { "type": "string" },
+    "raw_type_code": { "type": "string" },
+    "question_type": {
+      "type": "string",
+      "enum": [
+        "single_choice",
+        "multi_choice",
+        "reading",
+        "banked_cloze",
+        "translation",
+        "listening_choice",
+        "listening_image",
+        "listening_blank",
+        "speaking",
+        "unknown"
+      ]
+    },
+    "input_mode": { "type": "string", "enum": ["radio", "checkbox", "text", "none"] },
+    "stem": { "type": "string" },
+    "passage": { "type": "string" },
+    "transcript": { "type": "string" },
+    "section_title": { "type": "string" },
+    "group_index": { "type": "integer", "minimum": 0 },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["value", "label", "text"],
+        "properties": {
+          "value": { "type": "string" },
+          "label": { "type": "string" },
+          "text": { "type": "string" },
+          "image_url": { "type": "string" }
+        }
+      }
+    },
+    "word_bank": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "audio_urls": { "type": "array", "items": { "type": "string" } },
+    "image_urls": { "type": "array", "items": { "type": "string" } }
+  }
+}
