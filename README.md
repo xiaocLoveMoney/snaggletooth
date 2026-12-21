@@ -45,7 +45,7 @@ python3 -m venv .venv
 make test
 make lint
 cp ../config.example.yaml ~/.config/ubot/config.yaml   # 按需修改
-.venv/bin/python -m ubot set-key                        # 写入 macOS 钥匙串（不回显）
+.venv/bin/python -m ubot set-key                        # 写入 ~/.config/ubot/config.yaml（不回显）
 .venv/bin/python -m ubot doctor
 .venv/bin/python -m ubot login                          # 手动登录一次
 .venv/bin/python -m ubot scan --kind exam --url '<列表页 URL>'
@@ -73,6 +73,6 @@ python -m ubot study --url '<课程学习页 URL>'
 ## 纪律
 
 1. 答案契约与业务语义变更先改 `docs/03-业务语义.md` 与 `ubot-contract/`，再改代码。
-2. API key 存 macOS 钥匙串或权限 600 的本地密钥文件，Cookie/手机号等敏感信息日志自动脱敏。
+2. API key 存 `~/.config/ubot/config.yaml`（权限 600）或本地密钥文件，Cookie/手机号等敏感信息日志自动脱敏。
 3. 单账号单线程；测试默认人工确认提交；低置信度题标记 `REVIEW` 不自动作答。
 4. 仅用于本人账号与已授权课程，避免高频并发请求。

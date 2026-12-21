@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 from ubot.browser import BrowserError, ChromeSession
-from ubot.config import AppConfig, ConfigError, load_config
+from ubot.config import AppConfig, ConfigError, default_config_path, load_config, save_api_key_to_config
 from ubot.logging_utils import configure_logging
 from ubot.models import TaskKind, TaskSummary
 from ubot.scanner import enter_task, scan_tasks
@@ -232,11 +232,13 @@ def cmd_set_key(args: argparse.Namespace, config: AppConfig) -> int:
     if value != confirm:
         _out("两次输入不一致，未保存。")
         return 1
-    storage = config.ai.store_api_key(value, storage=args.storage)
-    if storage == "keychain":
-        _out("API key 已保存到 macOS 钥匙串。")
-    else:
-        _out(f"API key 已保存到本地密钥文件 {config.ai.resolved_api_key_file}（权限 600）。")
+    if args.storage == "file":
+        path = config.ai.store_file_api_key(value)
+        _out(f"API key 已保存到本地密钥文件 {path}（权限 600）。")
+        return 0
+    config_path = args.config if args.config is not None else default_config_path()
+    path = save_api_key_to_config(config_path, value)
+    _out(f"API key 已写入配置文件 {path} 的 ai.api_key 字段（权限 600）。")
     return 0
 
 
@@ -308,8 +310,8 @@ def build_parser() -> argparse.ArgumentParser:
     study.add_argument("--rate", type=float, default=None)
     study.add_argument("--dry-run", action="store_true")
 
-    set_key = sub.add_parser("set-key", help="保存 API key 到 macOS 钥匙串或本地 600 密钥文件")
-    set_key.add_argument("--storage", choices=["auto", "keychain", "file"], default="auto")
+    set_key = sub.add_parser("set-key", help="保存 API key 到配置文件或本地 600 密钥文件")
+    set_key.add_argument("--storage", choices=["config", "file"], default="config")
 
     sub.add_parser("config", help="打印脱敏配置")
     sub.add_parser("doctor", help="环境自检")

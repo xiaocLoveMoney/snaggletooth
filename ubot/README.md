@@ -13,7 +13,7 @@ make test       # 30 个单测
 make lint
 make build
 cp etc/ubot.example.yaml ~/.config/ubot/config.yaml
-.venv/bin/python -m ubot set-key
+.venv/bin/python -m ubot set-key   # 写入 ~/.config/ubot/config.yaml 的 ai.api_key
 .venv/bin/python -m ubot doctor
 .venv/bin/python -m ubot login
 ```

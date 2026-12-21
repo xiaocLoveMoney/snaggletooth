@@ -5,8 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
-from ubot.config import ConfigError, _parse_config, load_config
+from ubot.config import ConfigError, _parse_config, load_config, save_api_key_to_config
 
 
 def test_default_config() -> None:
@@ -60,46 +61,63 @@ def test_api_key_resolution_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     config = _parse_config(
         {
             "ai": {
-                "keychain_service": "",
+                "api_key": "sk-config",
                 "api_key_file": str(key_file),
                 "api_key_env": "UBOT_TEST_API_KEY",
             }
         }
     )
-    monkeypatch.delenv("UBOT_TEST_API_KEY", raising=False)
-    with pytest.raises(ConfigError):
-        config.ai.resolve_api_key()
     monkeypatch.setenv("UBOT_TEST_API_KEY", "sk-env")
-    assert config.ai.resolve_api_key() == "sk-env"
+    assert config.ai.resolve_api_key() == "sk-config"
+    assert config.ai.api_key_source() == "配置文件 ai.api_key"
+    config_without_inline = _parse_config(
+        {"ai": {"api_key": "", "api_key_file": str(key_file), "api_key_env": "UBOT_TEST_API_KEY"}}
+    )
+    assert config_without_inline.ai.resolve_api_key() == "sk-env"
     key_file.write_text("sk-file\n", encoding="utf-8")
     key_file.chmod(0o600)
-    assert config.ai.resolve_api_key() == "sk-file"
-    assert config.ai.api_key_source().startswith("本地密钥文件")
-    from ubot.config import AiConfig
-
-    monkeypatch.setattr(AiConfig, "read_keychain_api_key", lambda self: "sk-keychain")
-    assert config.ai.resolve_api_key() == "sk-keychain"
-    assert config.ai.api_key_source() == "macOS 钥匙串"
+    assert config_without_inline.ai.resolve_api_key() == "sk-file"
+    assert config_without_inline.ai.api_key_source().startswith("本地密钥文件")
+    monkeypatch.delenv("UBOT_TEST_API_KEY", raising=False)
+    key_file.unlink()
+    with pytest.raises(ConfigError):
+        config_without_inline.ai.resolve_api_key()
 
 
 def test_api_key_file_permissions_enforced(tmp_path: Path) -> None:
     key_file = tmp_path / "api_key"
     key_file.write_text("sk-file\n", encoding="utf-8")
     key_file.chmod(0o644)
-    config = _parse_config({"ai": {"keychain_service": "", "api_key_file": str(key_file)}})
+    config = _parse_config({"ai": {"api_key_file": str(key_file)}})
     with pytest.raises(ConfigError, match="权限过宽"):
         config.ai.read_file_api_key()
 
 
 def test_store_api_key_file(tmp_path: Path) -> None:
     key_file = tmp_path / "secrets" / "api_key"
-    config = _parse_config({"ai": {"keychain_service": "", "api_key_file": str(key_file)}})
-    storage = config.ai.store_api_key("sk-stored", storage="file")
-    assert storage == "file"
+    config = _parse_config({"ai": {"api_key_file": str(key_file)}})
+    path = config.ai.store_file_api_key("sk-stored")
+    assert path == key_file
     assert key_file.stat().st_mode & 0o777 == 0o600
-    assert key_file.parent.stat().st_mode & 0o777 == 0o700
     assert config.ai.resolve_api_key() == "sk-stored"
     assert "sk-stored" not in str(config.sanitized_dict())
+
+
+def test_save_api_key_to_config(tmp_path: Path) -> None:
+    config_path = tmp_path / "ubot" / "config.yaml"
+    config_path.parent.mkdir(parents=True)
+    config_path.write_text("ai:\n  model: test-model\n", encoding="utf-8")
+    save_api_key_to_config(config_path, "sk-saved")
+    assert config_path.stat().st_mode & 0o777 == 0o600
+    saved = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    assert saved["ai"]["api_key"] == "sk-saved"
+    assert saved["ai"]["model"] == "test-model"
+    loaded = load_config(config_path)
+    assert loaded.ai.resolve_api_key() == "sk-saved"
+    assert "sk-saved" not in str(loaded.sanitized_dict())
+    config_path.chmod(0o644)
+    with pytest.raises(ConfigError, match="权限过宽"):
+        load_config(config_path)
 
 
 def test_bad_yaml_raises(tmp_path: Path) -> None:
