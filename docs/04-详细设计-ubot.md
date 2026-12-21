@@ -60,9 +60,9 @@ ubot/
 
 ## 5. 配置与启动
 
-- 配置：`~/.config/ubot/config.yaml`（示例 `etc/ubot.example.yaml`）；`UBOT_CONFIG` 覆盖路径。
+- 配置：`项目根目录 config.yaml`（示例 `etc/ubot.example.yaml`）；`UBOT_CONFIG` 覆盖路径。
 - 关键项：`browser.user_data_dir/debug_port`、`ai.base_url/model/vision_model/api_key_env`、`policy.*`、`study.*`。
-- 凭据：优先 `ai.api_key`（`~/.config/ubot/config.yaml`，权限 600），其次 `ai.api_key_file`（默认 `~/.config/ubot/api_key`，权限 600），最后 `ai.api_key_env`（默认 `UBOT_API_KEY`）兜底；用 `ubot set-key` 写入。
+- 凭据：优先 `ai.api_key`（`项目根目录 config.yaml`，权限 600），其次 `ai.api_key_file`（默认 `.ubot/api_key`，权限 600），最后 `ai.api_key_env`（默认 `UBOT_API_KEY`）兜底；用 `ubot set-key` 写入。
 - CLI 子命令：`login`、`scan`、`solve`（`--current-url/--task-id/--title/--dry-run/--no-submit/--yes`）、`resume`、`study`、`config`、`doctor`。
 - 开发验证：`make test`（30 passed）、`make lint`、`make build`。
 

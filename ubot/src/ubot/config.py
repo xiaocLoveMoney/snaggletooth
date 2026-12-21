@@ -13,15 +13,17 @@ from typing import Any
 
 import yaml
 
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+LOCAL_STATE_DIR = PROJECT_ROOT / ".ubot"
 DEFAULT_CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-DEFAULT_USER_DATA_DIR = "~/.config/ubot/chrome-profile"
-DEFAULT_DATA_DIR = "~/.local/share/ubot"
+DEFAULT_USER_DATA_DIR = str(LOCAL_STATE_DIR / "chrome-profile")
+DEFAULT_DATA_DIR = str(LOCAL_STATE_DIR / "data")
 DEFAULT_DEBUG_PORT = 9222
 MIN_DEBUG_PORT = 1024
 MAX_DEBUG_PORT = 65535
 DEFAULT_AI_BASE_URL = "https://api.deepseek.com/v1"
 DEFAULT_API_KEY_ENV = "UBOT_API_KEY"
-DEFAULT_API_KEY_FILE = "~/.config/ubot/api_key"
+DEFAULT_API_KEY_FILE = str(LOCAL_STATE_DIR / "api_key")
 KEY_FILE_MODE = 0o600
 INSECURE_MODE_MASK = 0o077
 DEFAULT_MODEL = "deepseek-chat"
@@ -35,7 +37,7 @@ DEFAULT_STUDY_POLL_SECONDS = 2
 DEFAULT_STUDY_MAX_ITEMS = 50
 DEFAULT_STUDY_PLAYBACK_RATE = 1.0
 CONFIG_ENV = "UBOT_CONFIG"
-DEFAULT_CONFIG_PATH = "~/.config/ubot/config.yaml"
+DEFAULT_CONFIG_PATH = str(PROJECT_ROOT / "config.yaml")
 
 
 class ConfigError(ValueError):

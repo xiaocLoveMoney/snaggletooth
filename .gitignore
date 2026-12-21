@@ -14,6 +14,10 @@
 .env
 *.env.local
 
+# 本地真实配置与运行目录（含 API key，不入库）
+/config.yaml
+.ubot/
+
 # 根目录误跑 npm install 的产物(各子工程自己的 .gitignore 管不到根)
 node_modules/
 

@@ -1,10 +1,10 @@
-# ubot 配置示例（复制到 ~/.config/ubot/config.yaml）
+# ubot 配置示例（复制到项目根目录 config.yaml 并 chmod 600）
 # 凭据不入库：API key 用 `python -m ubot set-key` 写入本文件 ai.api_key（chmod 600）
-data_dir: ~/.local/share/ubot
+# data_dir 默认 <项目根>/.ubot/data，可取消注释覆盖
 
 browser:
   chrome_path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
-  user_data_dir: ~/.config/ubot/chrome-profile
+  # user_data_dir 默认 <项目根>/.ubot/chrome-profile，可取消注释覆盖
   debug_port: 9222
   visible: true
   extra_args: []
@@ -17,7 +17,7 @@ browser:
 ai:
   base_url: https://api.deepseek.com/v1
   api_key: ""                # 运行 `python -m ubot set-key` 写入；文件需 chmod 600
-  api_key_file: ~/.config/ubot/api_key
+  # api_key_file 默认 <项目根>/.ubot/api_key（次选，权限 600）
   api_key_env: UBOT_API_KEY   # 仅兜底，优先级最低
   model: deepseek-chat
   vision_model: ""          # 可填支持视觉的模型名；留空则看图题标记人工复核
