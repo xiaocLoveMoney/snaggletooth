@@ -78,7 +78,10 @@ def cmd_scan(args: argparse.Namespace, config: AppConfig, state: StateStore) -> 
         index_url = f"{config.web.base_url.rstrip('/')}/user/student/homework/index?type={default_type}"
     with _open_session(config) as session:
         page = session.new_page()
-        tasks = scan_tasks(page, index_url, kind)
+        try:
+            tasks = scan_tasks(page, index_url, kind)
+        finally:
+            page.close()
     state.upsert_tasks(tasks)
     if args.json:
         _out(json.dumps([task.to_dict() for task in tasks], ensure_ascii=False, indent=2))
