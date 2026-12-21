@@ -204,7 +204,13 @@ def cmd_resume(args: argparse.Namespace, config: AppConfig, state: StateStore) -
 def cmd_study(args: argparse.Namespace, config: AppConfig, state: StateStore) -> int:
     url = args.url or config.web.base_url
     with _open_session(config) as session:
-        page = session.new_page(url)
+        if args.current:
+            marker = args.url or "ucontent.unipus.cn/_pc_default/pc.html"
+            page = session.find_page(marker)
+            if page is None:
+                raise WorkflowError("当前 Chrome 没有打开的自学学习页")
+        else:
+            page = session.new_page(url)
         report = run_study(
             page,
             config,
@@ -305,6 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     study = sub.add_parser("study", help="自学课程刷时长")
     study.add_argument("--url", default="")
+    study.add_argument("--current", action="store_true", help="附着当前已打开的 ucontent 学习页")
     study.add_argument("--max-items", type=int, default=None)
     study.add_argument("--dwell-seconds", type=int, default=None)
     study.add_argument("--rate", type=float, default=None)
