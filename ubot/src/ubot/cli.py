@@ -6,6 +6,7 @@ import argparse
 import getpass
 import json
 import logging
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,12 @@ LOGGER = logging.getLogger(__name__)
 EXAM_URL_MARKER = "enter_exercise_exam"
 DEFAULT_HOMEWORK_TYPE = 1
 DEFAULT_EXAM_TYPE = 2
+STUDY_SPA_MARKER = "ucontent.unipus.cn/_pc_default/pc.html"
+MOOCS_HOST_MARKER = "moocs.unipus.cn"
+COURSE_START_TEXT = "开始学习"
+COURSE_REACTIVATE_TEXT = "重新激活"
+COURSE_ENGAGE_TIMEOUT_MS = 30_000
+COURSE_PAGE_SETTLE_MS = 2500
 
 
 def _out(text: str = "") -> None:
@@ -201,16 +208,38 @@ def cmd_resume(args: argparse.Namespace, config: AppConfig, state: StateStore) -
         return _execute_on_page(page, task, args, config, state)
 
 
+def _open_study_page(session: ChromeSession, args: argparse.Namespace, url: str) -> Any:
+    if args.current:
+        marker = args.url or STUDY_SPA_MARKER
+        page = session.find_page(marker)
+        if page is None:
+            raise WorkflowError("当前 Chrome 没有打开的自学学习页")
+        return page
+    if args.course_url:
+        page = session.new_page(args.course_url)
+        page.wait_for_timeout(COURSE_PAGE_SETTLE_MS)
+        start_link = page.locator(f"a:has-text('{COURSE_START_TEXT}')").first
+        if start_link.count() == 0 or not start_link.is_visible():
+            if page.get_by_text(COURSE_REACTIVATE_TEXT, exact=True).count() > 0:
+                raise WorkflowError("课程已过期，请先在课程页手动重新激活后再刷")
+            raise WorkflowError("课程页没有『开始学习』入口")
+        start_link.click()
+        page.wait_for_url(re.compile(r"pc\.html"), timeout=COURSE_ENGAGE_TIMEOUT_MS)
+        page.wait_for_timeout(COURSE_PAGE_SETTLE_MS)
+        return page
+    page = session.new_page(url)
+    if MOOCS_HOST_MARKER in url:
+        page.wait_for_timeout(COURSE_PAGE_SETTLE_MS)
+        if "暂无课程" in page.inner_text("body"):
+            page.close()
+            raise WorkflowError("UMOOCs 当前账号没有在学课程")
+    return page
+
+
 def cmd_study(args: argparse.Namespace, config: AppConfig, state: StateStore) -> int:
     url = args.url or config.web.base_url
     with _open_session(config) as session:
-        if args.current:
-            marker = args.url or "ucontent.unipus.cn/_pc_default/pc.html"
-            page = session.find_page(marker)
-            if page is None:
-                raise WorkflowError("当前 Chrome 没有打开的自学学习页")
-        else:
-            page = session.new_page(url)
+        page = _open_study_page(session, args, url)
         report = run_study(
             page,
             config,
@@ -311,6 +340,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     study = sub.add_parser("study", help="自学课程刷时长")
     study.add_argument("--url", default="")
+    study.add_argument("--course-url", default="", help="课程目录页 URL（自动点击『开始学习』）")
     study.add_argument("--current", action="store_true", help="附着当前已打开的 ucontent 学习页")
     study.add_argument("--max-items", type=int, default=None)
     study.add_argument("--dwell-seconds", type=int, default=None)
