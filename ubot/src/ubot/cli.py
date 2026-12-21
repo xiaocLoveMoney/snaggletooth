@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import logging
-import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -223,6 +223,23 @@ def cmd_config(args: argparse.Namespace, config: AppConfig) -> int:
     return 0
 
 
+def cmd_set_key(args: argparse.Namespace, config: AppConfig) -> int:
+    value = getpass.getpass("请输入 API key（输入不回显）: ").strip()
+    if not value:
+        _out("未输入内容，已取消。")
+        return 1
+    confirm = getpass.getpass("请再次输入确认: ").strip()
+    if value != confirm:
+        _out("两次输入不一致，未保存。")
+        return 1
+    storage = config.ai.store_api_key(value, storage=args.storage)
+    if storage == "keychain":
+        _out("API key 已保存到 macOS 钥匙串。")
+    else:
+        _out(f"API key 已保存到本地密钥文件 {config.ai.resolved_api_key_file}（权限 600）。")
+    return 0
+
+
 def cmd_doctor(args: argparse.Namespace, config: AppConfig) -> int:
     checks: list[tuple[str, bool, str]] = []
     chrome_path = Path(config.browser.chrome_path).expanduser()
@@ -234,8 +251,14 @@ def cmd_doctor(args: argparse.Namespace, config: AppConfig) -> int:
     except ImportError:
         playwright_ok = False
     checks.append(("Playwright", playwright_ok, "python -m pip install -e .[dev]"))
-    api_key = bool(os.environ.get(config.ai.api_key_env, "").strip())
-    checks.append(("官方 API Key", api_key, f"环境变量 {config.ai.api_key_env}"))
+    try:
+        api_key_source = config.ai.api_key_source()
+    except ConfigError as exc:
+        api_key_source = ""
+        api_key_detail = str(exc)
+    else:
+        api_key_detail = api_key_source or "运行 python -m ubot set-key 配置"
+    checks.append(("官方 API Key", bool(api_key_source), api_key_detail))
     whisper_python = Path(config.audio.whisper_python).expanduser()
     checks.append(("Whisper Python", whisper_python.exists(), str(whisper_python)))
     failed = False
@@ -285,6 +308,9 @@ def build_parser() -> argparse.ArgumentParser:
     study.add_argument("--rate", type=float, default=None)
     study.add_argument("--dry-run", action="store_true")
 
+    set_key = sub.add_parser("set-key", help="保存 API key 到 macOS 钥匙串或本地 600 密钥文件")
+    set_key.add_argument("--storage", choices=["auto", "keychain", "file"], default="auto")
+
     sub.add_parser("config", help="打印脱敏配置")
     sub.add_parser("doctor", help="环境自检")
     return parser
@@ -306,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         "resume": lambda: _with_state(config, lambda state: cmd_resume(args, config, state)),
         "study": lambda: _with_state(config, lambda state: cmd_study(args, config, state)),
         "config": lambda: cmd_config(args, config),
+        "set-key": lambda: cmd_set_key(args, config),
         "doctor": lambda: cmd_doctor(args, config),
     }
     try:

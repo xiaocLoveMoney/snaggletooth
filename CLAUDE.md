@@ -30,7 +30,7 @@ make build
 - **契约先行**：题型归一化字段以 `ubot-contract/question.schema.json` 为准，业务语义以 `docs/03-业务语义.md` 为准。
 - **提交纪律**：作业交卷后不可修改，测试首次成绩生效；测试必须终端确认（Ruling-5）。
 - **单线程、可恢复**：`policy.max_concurrency` 只允许 1（Ruling-6）；答案/缓存落 SQLite。
-- **凭据不入库**：API key 仅环境变量（`UBOT_API_KEY`），日志脱敏（Ruling-2）。
+- **凭据不入库**：API key 用 `python -m ubot set-key` 存 macOS 钥匙串或 `~/.config/ubot/api_key`（600），环境变量仅兜底，日志脱敏（Ruling-2）。
 
 ## 当前完成度
 

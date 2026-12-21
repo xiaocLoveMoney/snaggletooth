@@ -1,5 +1,5 @@
 # ubot 配置示例（复制到 ~/.config/ubot/config.yaml）
-# 凭据不入库：API key 只从环境变量读取（默认 UBOT_API_KEY）
+# 凭据不入库：API key 用 `python -m ubot set-key` 写入 macOS 钥匙串或 ~/.config/ubot/api_key（权限 600）
 data_dir: ~/.local/share/ubot
 
 browser:
@@ -16,7 +16,10 @@ browser:
 
 ai:
   base_url: https://api.deepseek.com/v1
-  api_key_env: UBOT_API_KEY
+  api_key_file: ~/.config/ubot/api_key
+  keychain_service: ubot-api-key
+  keychain_account: ubot
+  api_key_env: UBOT_API_KEY   # 仅兜底，优先级最低
   model: deepseek-chat
   vision_model: ""          # 可填支持视觉的模型名；留空则看图题标记人工复核
   temperature: 0.1

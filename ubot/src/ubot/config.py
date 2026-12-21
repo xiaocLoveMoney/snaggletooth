@@ -1,11 +1,15 @@
 """全局配置加载与校验。
 
-配置只放非敏感项；API key 从环境变量读取，见 Ruling-2。
+配置只放非敏感项；API key 优先 macOS 钥匙串或权限 600 的本地文件，环境变量仅兜底。
 """
 
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
+import sys
+import tempfile
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
@@ -20,6 +24,15 @@ MIN_DEBUG_PORT = 1024
 MAX_DEBUG_PORT = 65535
 DEFAULT_AI_BASE_URL = "https://api.deepseek.com/v1"
 DEFAULT_API_KEY_ENV = "UBOT_API_KEY"
+DEFAULT_API_KEY_FILE = "~/.config/ubot/api_key"
+DEFAULT_KEYCHAIN_SERVICE = "ubot-api-key"
+DEFAULT_KEYCHAIN_ACCOUNT = "ubot"
+KEY_FILE_MODE = 0o600
+KEY_DIR_MODE = 0o700
+INSECURE_MODE_MASK = 0o077
+SECURITY_BINARY = "security"
+SECURITY_ADD_TIMEOUT_SECONDS = 30
+SECURITY_FIND_TIMEOUT_SECONDS = 10
 DEFAULT_MODEL = "deepseek-chat"
 DEFAULT_TIMEOUT_SECONDS = 90
 DEFAULT_MIN_CONFIDENCE = 0.6
@@ -60,17 +73,152 @@ class AiConfig:
 
     base_url: str = DEFAULT_AI_BASE_URL
     api_key_env: str = DEFAULT_API_KEY_ENV
+    api_key_file: str = DEFAULT_API_KEY_FILE
+    keychain_service: str = DEFAULT_KEYCHAIN_SERVICE
+    keychain_account: str = DEFAULT_KEYCHAIN_ACCOUNT
     model: str = DEFAULT_MODEL
     vision_model: str = ""
     temperature: float = 0.1
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS
 
+    @property
+    def resolved_api_key_file(self) -> Path:
+        """展开 ~ 后的本地密钥文件路径。"""
+        return Path(self.api_key_file).expanduser()
+
+    def _is_keychain_available(self) -> bool:
+        return sys.platform == "darwin" and bool(self.keychain_service) and shutil.which(SECURITY_BINARY) is not None
+
+    def read_keychain_api_key(self) -> str | None:
+        """从 macOS 钥匙串读取 API key；条目不存在时返回 None。"""
+        if not self._is_keychain_available():
+            return None
+        result = subprocess.run(  # noqa: S603 - 固定二进制与受控参数
+            [
+                SECURITY_BINARY,
+                "find-generic-password",
+                "-a",
+                self.keychain_account,
+                "-s",
+                self.keychain_service,
+                "-w",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=SECURITY_FIND_TIMEOUT_SECONDS,
+            check=False,
+        )
+        if result.returncode != 0:
+            return None
+        value = result.stdout.strip()
+        return value or None
+
+    def read_file_api_key(self) -> str | None:
+        """从本地密钥文件读取 API key；权限过宽或属主不符时报错。"""
+        path = self.resolved_api_key_file
+        try:
+            stat_result = path.stat()
+        except FileNotFoundError:
+            return None
+        if stat_result.st_uid != os.getuid():
+            raise ConfigError(f"密钥文件 {path} 属主不是当前用户")
+        if stat_result.st_mode & INSECURE_MODE_MASK:
+            raise ConfigError(f"密钥文件 {path} 权限过宽，请执行 chmod 600 {path}")
+        try:
+            value = path.read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            raise ConfigError(f"读取密钥文件 {path} 失败: {exc}") from exc
+        return value or None
+
     def resolve_api_key(self) -> str:
-        """从环境变量取 key；缺失时抛出 ConfigError。"""
-        value = os.environ.get(self.api_key_env, "").strip()
-        if not value:
-            raise ConfigError(f"缺少环境变量 {self.api_key_env}，请先导出 API key")
-        return value
+        """按钥匙串 → 本地密钥文件 → 环境变量的顺序解析 API key。
+
+        缺失或密钥文件权限不安全时抛出 ConfigError。
+        """
+        keychain_value = self.read_keychain_api_key()
+        if keychain_value:
+            return keychain_value
+        file_value = self.read_file_api_key()
+        if file_value:
+            return file_value
+        env_value = os.environ.get(self.api_key_env, "").strip()
+        if env_value:
+            return env_value
+        raise ConfigError(
+            f"未找到 API key：请运行 `python -m ubot set-key` 写入钥匙串，"
+            f"或写入 {self.resolved_api_key_file} 并 chmod 600"
+        )
+
+    def api_key_source(self) -> str:
+        """返回当前 API key 来源，不暴露密钥本身；未配置时返回空串。"""
+        if self.read_keychain_api_key():
+            return "macOS 钥匙串"
+        if self.read_file_api_key():
+            return f"本地密钥文件 {self.resolved_api_key_file}"
+        if os.environ.get(self.api_key_env, "").strip():
+            return f"环境变量 {self.api_key_env}"
+        return ""
+
+    def store_api_key(self, api_key: str, storage: str = "auto") -> str:
+        """保存 API key 到钥匙串或权限为 600 的本地文件，返回实际存储方式。"""
+        normalized = api_key.strip()
+        if not normalized:
+            raise ConfigError("API key 不能为空")
+        if storage == "auto":
+            storage = "keychain" if self._is_keychain_available() else "file"
+        if storage == "keychain":
+            self._store_keychain_api_key(normalized)
+            return "keychain"
+        if storage == "file":
+            self._store_file_api_key(normalized)
+            return "file"
+        raise ConfigError(f"不支持的存储方式: {storage}")
+
+    def _store_keychain_api_key(self, value: str) -> None:
+        if not self._is_keychain_available():
+            raise ConfigError("当前环境不支持 macOS 钥匙串")
+        result = subprocess.run(  # noqa: S603 - 固定二进制与受控参数
+            [
+                SECURITY_BINARY,
+                "add-generic-password",
+                "-U",
+                "-a",
+                self.keychain_account,
+                "-s",
+                self.keychain_service,
+                "-w",
+            ],
+            input=f"{value}\n{value}\n",
+            capture_output=True,
+            text=True,
+            timeout=SECURITY_ADD_TIMEOUT_SECONDS,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise ConfigError("写入 macOS 钥匙串失败，请检查钥匙串是否已解锁")
+
+    def _store_file_api_key(self, value: str) -> None:
+        path = self.resolved_api_key_file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path.parent.chmod(KEY_DIR_MODE)
+        except OSError as exc:
+            raise ConfigError(f"设置密钥目录权限失败: {exc}") from exc
+        descriptor, temp_name = tempfile.mkstemp(prefix=".api_key.", dir=path.parent)
+        try:
+            os.fchmod(descriptor, KEY_FILE_MODE)
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                handle.write(value + "\n")
+                descriptor = -1
+            os.replace(temp_name, path)
+            path.chmod(KEY_FILE_MODE)
+        except OSError as exc:
+            raise ConfigError(f"写入密钥文件 {path} 失败: {exc}") from exc
+        finally:
+            if descriptor != -1:
+                os.close(descriptor)
+            if os.path.exists(temp_name):
+                os.unlink(temp_name)
 
 
 @dataclass(frozen=True)
@@ -153,7 +301,7 @@ class AppConfig:
         return self.data_path / "logs"
 
     def sanitized_dict(self) -> dict[str, Any]:
-        """可打印配置（不含环境变量里的密钥）。"""
+        """可打印配置（不含任何密钥值）。"""
         return asdict(self)
 
 

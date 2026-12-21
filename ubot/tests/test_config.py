@@ -55,13 +55,51 @@ def test_port_and_concurrency_validation() -> None:
         _parse_config({"ai": {"temperature": 5}})
 
 
-def test_api_key_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    config = _parse_config({})
-    monkeypatch.delenv(config.ai.api_key_env, raising=False)
+def test_api_key_resolution_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    key_file = tmp_path / "api_key"
+    config = _parse_config(
+        {
+            "ai": {
+                "keychain_service": "",
+                "api_key_file": str(key_file),
+                "api_key_env": "UBOT_TEST_API_KEY",
+            }
+        }
+    )
+    monkeypatch.delenv("UBOT_TEST_API_KEY", raising=False)
     with pytest.raises(ConfigError):
         config.ai.resolve_api_key()
-    monkeypatch.setenv(config.ai.api_key_env, "sk-test")
-    assert config.ai.resolve_api_key() == "sk-test"
+    monkeypatch.setenv("UBOT_TEST_API_KEY", "sk-env")
+    assert config.ai.resolve_api_key() == "sk-env"
+    key_file.write_text("sk-file\n", encoding="utf-8")
+    key_file.chmod(0o600)
+    assert config.ai.resolve_api_key() == "sk-file"
+    assert config.ai.api_key_source().startswith("本地密钥文件")
+    from ubot.config import AiConfig
+
+    monkeypatch.setattr(AiConfig, "read_keychain_api_key", lambda self: "sk-keychain")
+    assert config.ai.resolve_api_key() == "sk-keychain"
+    assert config.ai.api_key_source() == "macOS 钥匙串"
+
+
+def test_api_key_file_permissions_enforced(tmp_path: Path) -> None:
+    key_file = tmp_path / "api_key"
+    key_file.write_text("sk-file\n", encoding="utf-8")
+    key_file.chmod(0o644)
+    config = _parse_config({"ai": {"keychain_service": "", "api_key_file": str(key_file)}})
+    with pytest.raises(ConfigError, match="权限过宽"):
+        config.ai.read_file_api_key()
+
+
+def test_store_api_key_file(tmp_path: Path) -> None:
+    key_file = tmp_path / "secrets" / "api_key"
+    config = _parse_config({"ai": {"keychain_service": "", "api_key_file": str(key_file)}})
+    storage = config.ai.store_api_key("sk-stored", storage="file")
+    assert storage == "file"
+    assert key_file.stat().st_mode & 0o777 == 0o600
+    assert key_file.parent.stat().st_mode & 0o777 == 0o700
+    assert config.ai.resolve_api_key() == "sk-stored"
+    assert "sk-stored" not in str(config.sanitized_dict())
 
 
 def test_bad_yaml_raises(tmp_path: Path) -> None:
