@@ -30,7 +30,14 @@ DEFAULT_EXAM_TYPE = 2
 STUDY_SPA_MARKER = "ucontent.unipus.cn/_pc_default/pc.html"
 MOOCS_HOST_MARKER = "moocs.unipus.cn"
 COURSE_START_TEXT = "开始学习"
+COURSE_CONTINUE_TEXT = "继续学习"
 COURSE_REACTIVATE_TEXT = "重新激活"
+COURSE_ENTER_SELECTOR = (
+    ".cc_course_intro_btn_goon:visible, "
+    f"a:has-text('{COURSE_START_TEXT}'):visible, "
+    f"a:has-text('{COURSE_CONTINUE_TEXT}'):visible"
+)
+COURSE_REACTIVATE_SELECTOR = f".cc_course_intro_btn_activate:visible, text='{COURSE_REACTIVATE_TEXT}'"
 COURSE_ENGAGE_TIMEOUT_MS = 30_000
 COURSE_PAGE_SETTLE_MS = 2500
 
@@ -218,11 +225,11 @@ def _open_study_page(session: ChromeSession, args: argparse.Namespace, url: str)
     if args.course_url:
         page = session.new_page(args.course_url)
         page.wait_for_timeout(COURSE_PAGE_SETTLE_MS)
-        start_link = page.locator(f"a:has-text('{COURSE_START_TEXT}')").first
-        if start_link.count() == 0 or not start_link.is_visible():
-            if page.get_by_text(COURSE_REACTIVATE_TEXT, exact=True).count() > 0:
+        start_link = page.locator(COURSE_ENTER_SELECTOR).first
+        if start_link.count() == 0:
+            if page.locator(COURSE_REACTIVATE_SELECTOR).count() > 0:
                 raise WorkflowError("课程已过期，请先在课程页手动重新激活后再刷")
-            raise WorkflowError("课程页没有『开始学习』入口")
+            raise WorkflowError("课程页没有『开始学习/继续学习』入口")
         start_link.click()
         page.wait_for_url(re.compile(r"pc\.html"), timeout=COURSE_ENGAGE_TIMEOUT_MS)
         page.wait_for_timeout(COURSE_PAGE_SETTLE_MS)
